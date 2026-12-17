@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ชะตาพยากรณ์ — ไพ่ทาโรต์สากล &amp; โหราศาสตร์ตะวันตก</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tarot-card { perspective: 1000px; }
+    .tarot-inner {
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .tarot-card.flipped .tarot-inner { transform: rotateY(180deg); }
+    .tarot-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .tarot-back { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-[var(--warning)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg font-semibold tracking-tight truncate">ชะตาพยากรณ์ (Western Astrological Tarot)</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">เปิดไพ่ทาโรต์สากล 22 ใบหลัก · เชื่อมโยงดาวเคราะห์ จักรราศี และธาตุทั้ง 4 (ไม่ต้องใช้วันเกิด)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="creditBadgeBtn" onclick="openPaywallModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-medium hover:border-[var(--primary)] transition-colors cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-[var(--warning)]"></span>
+          <span id="creditStatusText" class="font-semibold">สิทธิ์ฟรีครั้งแรก</span>
+          <span class="text-[var(--primary)] font-semibold ml-1">+ ซื้อรอบ</span>
+        </button>
+
+        <button id="modeToggleBtn" onclick="toggleCreatorMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer">
+          <span id="modeToggleLabel">มุมมองเจ้าของเว็บ</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Creator Mode Panel -->
+    <section id="creatorPanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+        <div>
+          <h2 class="text-sm font-semibold">แดชบอร์ดเจ้าของเว็บ (Creator Revenue &amp; Paywall)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">ตั้งค่า PromptPay จริง, ราคาเปิดไพ่รอบถัดไป และดูวิเคราะห์กลุ่มลูกค้า</p>
+        </div>
+        <button onclick="resetFreeTrial()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] cursor-pointer">
+          รีเซ็ตสิทธิ์ฟรีครั้งแรก (ทดสอบ)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">รายได้สแกน QR วันนี้</div>
+          <div id="revCoins" class="text-xl font-semibold tabular-nums mt-1">฿1,740</div>
+          <div class="text-xs text-[var(--success)] mt-0.5">จากผู้ใช้ที่ดูฟรีแล้วติดใจ</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">ยอดขายวอลเปเปอร์ / คิว 1:1</div>
+          <div id="revDigital" class="text-xl font-semibold tabular-nums mt-1">฿2,370</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Upsell หลังเปิดไพ่</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">ค่าคอมฯ Affiliate</div>
+          <div id="revAffiliate" class="text-xl font-semibold tabular-nums mt-1">฿680</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">คลิกสินค้าสายมู</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--primary)] space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold">1. กลุ่มวัยทำงาน (23–40 ปี)</span>
+            <span class="text-xs font-semibold text-[var(--success)]">ลูกค้าทำเงินหลัก</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            กำลังซื้อสูง ยอมสแกนจ่าย 29–59฿ หลังใช้สิทธิ์ฟรีครั้งแรก เพื่อดูดวงงาน เงิน เลื่อนตำแหน่ง และจองคิว 1:1
+          </p>
+        </div>
+        <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold">2. กลุ่มนักศึกษา (18–22 ปี)</span>
+            <span class="text-xs font-medium text-[var(--warning)]">กลุ่มปั่นไวรัล &amp; ทราฟฟิก</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            แชร์ผลไพ่ลง TikTok/IG Stories ช่วยดึงคนใหม่เข้ามาใช้สิทธิ์ฟรีครั้งแรกได้เร็วที่สุด
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="block space-y-1 text-xs">
+          <span class="text-[var(--muted-foreground)]">ราคาเปิดไพ่รอบถัดไป (บาท / 1 รอบ)</span>
+          <input id="pricePerReadInput" type="number" min="9" max="299" value="29" onchange="updatePriceSetting(this.value)" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs" />
+        </label>
+        <label class="block space-y-1 text-xs">
+          <span class="text-[var(--muted-foreground)]">เบอร์มือถือพร้อมเพย์รับเงิน (10 หลัก)</span>
+          <input id="promptpayInput" type="text" value="0891234567" onchange="updatePromptPay(this.value)" class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs font-mono" />
+        </label>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" aria-label="เมนูหลัก">
+      <button onclick="switchTab('tarot')" data-tab="tarot" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer">
+        เปิดไพ่ทาโรต์สากล (3 ใบ)
+      </button>
+      <button onclick="switchTab('astro-db')" data-tab="astro-db" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer">
+        ฐานข้อมูลไพ่ × จักรราศี
+      </button>
+      <button onclick="switchTab('shop')" data-tab="shop" class="tab-btn px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer">
+        วอลเปเปอร์ &amp; ของมงคล
+      </button>
+    </nav>
+
+    <!-- TAB 1: INTERNATIONAL TAROT -->
+    <section id="tab-tarot" class="tab-section space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">เปิดไพ่ทาโรต์สากล (Past · Present · Future)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              อ้างอิงโหราศาสตร์ตะวันตก (ตั้งตรง/กลับหัว + ธาตุ + ดาวเจ้าเรือน) · <span class="text-[var(--success)] font-medium">เปิดฟรีครั้งแรกครบ 3 ใบ</span>
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="tarotTopic" onchange="updateTarotReading()" class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+              <option value="work">การงาน &amp; เลื่อนตำแหน่ง</option>
+              <option value="money">การเงิน &amp; ลงทุน</option>
+              <option value="love">ความรักวัยทำงาน</option>
+            </select>
+            <button id="drawBtn" onclick="handleDrawClick()" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer">
+              สับไพ่ใหม่
+            </button>
+          </div>
+        </div>
+
+        <!-- Audience Segment Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="aud-working" onclick="selectAudience('working')" class="p-3 rounded-xl border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-left transition-colors cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold">กลุ่มวัยทำงาน (23–40 ปี)</span>
+              <span class="text-[11px] opacity-90">กลุ่มทำเงินหลัก</span>
+            </div>
+            <div class="text-xs opacity-85 mt-0.5">เน้นงาน เลื่อนขั้น การเงิน ธุรกิจ และความรักจริงจัง</div>
+          </button>
+          <button id="aud-student" onclick="selectAudience('student')" class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-left hover:border-[var(--primary)] transition-colors cursor-pointer">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold">กลุ่มนักศึกษา (18–22 ปี)</span>
+              <span class="text-[11px] text-[var(--muted-foreground)]">สายแชร์ไวรัล</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">เน้นการเรียน สอบ ฝึกงาน เงินเก็บ และคนแอบชอบ</div>
+          </button>
+        </div>
+
+        <!-- 3 Cards Grid -->
+        <div id="tarotGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1"></div>
+
+        <!-- Reading Summary + Elemental Dignity -->
+        <div id="tarotReadingBox" class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold">คำพยากรณ์ตามหลักโหราศาสตร์ตะวันตก</span>
+            <span id="tarotStatusBadge" class="text-xs text-[var(--success)] font-medium">สิทธิ์ดูฟรีครั้งแรก (เปิดได้ครบ 3 ใบ)</span>
+          </div>
+          <div id="elementalBalance" class="hidden text-xs px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]"></div>
+          <p id="tarotReadingText" class="text-xs leading-relaxed text-[var(--muted-foreground)]">
+            ตั้งสมาธิกับคำถามของคุณ แล้วแตะเปิดไพ่ทั้ง 3 ใบได้เลยค่ะ ระบบจะวิเคราะห์ตำแหน่งไพ่ (ตั้งตรง / กลับหัว) ดาวเจ้าเรือน และสมดุลธาตุทั้ง 4 ให้โดยอัตโนมัติ
+          </p>
+          <div id="nextRoundBar" class="hidden pt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]">
+            <span class="text-xs text-[var(--muted-foreground)]">ใช้สิทธิ์ดูฟรีครั้งแรกครบแล้ว · ต้องการถามคำถามใหม่หรือสับไพ่รอบถัดไป?</span>
+            <button onclick="openPaywallModal()" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 cursor-pointer">
+              สแกน QR เปิดไพ่รอบใหม่ (฿<span id="nextRoundPriceLabel">29</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ASTROLOGICAL TAROT DATABASE -->
+    <section id="tab-astro-db" class="tab-section hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">ฐานข้อมูลความสัมพันธ์ไพ่ทาโรต์ × จักรราศีและดาวเคราะห์ (22 Major Arcana)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">อ้างอิงระบบ Golden Dawn / โหราศาสตร์ตะวันตกสากล ใช้ตีความพลังงานโดยไม่ต้องใช้วันเดือนปีเกิด</p>
+          </div>
+          <select id="elementFilter" onchange="renderAstroDB()" class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--foreground)]">
+            <option value="all">ทุกธาตุ (22 ใบ)</option>
+            <option value="ไฟ">ธาตุไฟ (Fire)</option>
+            <option value="น้ำ">ธาตุน้ำ (Water)</option>
+            <option value="ลม">ธาตุลม (Air)</option>
+            <option value="ดิน">ธาตุดิน (Earth)</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3 font-medium">ลำดับ</th>
+                <th class="py-2 pr-3 font-medium">ไพ่ทาโรต์</th>
+                <th class="py-2 pr-3 font-medium">ราศี / ดาวเคราะห์</th>
+                <th class="py-2 pr-3 font-medium">ธาตุ</th>
+                <th class="py-2 font-medium">ความหมายหลัก (ตั้งตรง)</th>
+              </tr>
+            </thead>
+            <tbody id="astroTableBody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SHOP & AFFILIATE -->
+    <section id="tab-shop" class="tab-section hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">สินค้าดิจิทัล &amp; ของมงคลปักตะกร้า (สร้างรายได้เสริม)</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">ขายวอลเปเปอร์เสริมดวง, จองคิวดูดวง 1:1 และปักลิงก์ Affiliate สินค้าสายมู</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="shopGrid"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- PromptPay Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60">
+    <div class="w-full max-w-md bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+        <div>
+          <h3 class="text-sm font-semibold">ปลดล็อกการเปิดไพ่รอบถัดไป (PromptPay QR)</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">สแกนจ่ายแล้วเปิดไพ่คำถามใหม่ได้ทันที</p>
+        </div>
+        <button onclick="closePaywallModal()" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">ปิด</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="selectPack(1, pricePerRead)" id="pack-btn-1" class="pack-btn p-2.5 rounded-lg border border-[var(--primary)] bg-[var(--background)] text-center cursor-pointer">
+          <div class="text-xs font-semibold">1 รอบ</div>
+          <div class="text-xs text-[var(--primary)] font-semibold mt-0.5" id="pack1Price">฿29</div>
+        </button>
+        <button onclick="selectPack(3, Math.round(pricePerRead * 2))" id="pack-btn-3" class="pack-btn p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-center hover:border-[var(--primary)] cursor-pointer">
+          <div class="text-xs font-semibold">3 รอบ</div>
+          <div class="text-xs text-[var(--success)] font-semibold mt-0.5" id="pack3Price">฿58</div>
+        </button>
+        <button onclick="selectPack(10, Math.round(pricePerRead * 4.5))" id="pack-btn-10" class="pack-btn p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-center hover:border-[var(--primary)] cursor-pointer">
+          <div class="text-xs font-semibold">10 รอบ</div>
+          <div class="text-xs text-[var(--muted-foreground)] font-semibold mt-0.5" id="pack10Price">฿131</div>
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex flex-col sm:flex-row items-center gap-4">
+        <div class="bg-white p-2 rounded-lg shrink-0">
+          <canvas id="qrCanvas" width="128" height="128" class="w-32 h-32 block"></canvas>
+        </div>
+        <div class="space-y-1.5 text-xs min-w-0 w-full">
+          <div class="font-semibold">PromptPay QR Code</div>
+          <div class="text-[var(--muted-foreground)]">พร้อมเพย์: <span id="modalPromptpay" class="text-[var(--foreground)] font-mono">0891234567</span></div>
+          <div class="text-[var(--muted-foreground)]">แพ็กเกจ: <span id="selectedPackText" class="text-[var(--foreground)] font-semibold">1 รอบ (฿29)</span></div>
+          <div class="text-[11px] text-[var(--muted-foreground)] break-all font-mono bg-[var(--card)] p-1.5 rounded border border-[var(--border)]" id="emvPayloadPreview"></div>
+        </div>
+      </div>
+
+      <button onclick="confirmPayment()" class="w-full py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer">
+        ยืนยันการชำระเงิน / ปลดล็อกเปิดไพ่ทันที
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-medium shadow-lg"></div>
+
+  <script>
+    // --- Persistent Paywall State ---
+    let freeUsed = localStorage.getItem("chata_free_used") === "true";
+    let paidCredits = parseInt(localStorage.getItem("chata_paid_credits") || "0", 10);
+    let pricePerRead = 29;
+    let promptpayTarget = "0891234567";
+    let selectedRounds = 1;
+    let selectedPrice = 29;
+    let creatorMode = false;
+    let currentAudience = "working";
+    let revenueCoins = 1740;
+    let revenueDigital = 2370;
+    let revenueAff = 680;
+
+    // --- 22 Major Arcana Western Astrological Database ---
+    const majorArcana = [
+      { num: "0", name: "The Fool", thai: "คนโง่ผู้เริ่มต้น", astro: "ดาวยูเรนัส (Uranus)", element: "ลม", upKey: "จุดเริ่มต้นใหม่ · อิสระ · กล้าเสี่ยง", revKey: "ประมาท · ลังเล · ขาดแผน",
+        work: ["โอกาสเริ่มโปรเจกต์ใหม่หรือย้ายสายงานแบบก้าวกระโดด", "อย่าเพิ่งลาออกหรือลงทุนใหญ่โดยไม่มีแผนสำรอง"],
+        money: ["มีช่องทางรายได้ใหม่ที่ไม่เคยทำมาก่อน", "ระวังใช้จ่ายตามใจหรือโดนหลอกให้ลงทุน"],
+        love: ["เริ่มต้นความสัมพันธ์ใหม่ที่สดใส ไร้กรอบผูกมัด", "ความสัมพันธ์ยังไม่ชัดเจน ต่างฝ่ายต่างกลัวการผูกมัด"] },
+      { num: "I", name: "The Magician", thai: "จอมเวทย์", astro: "ดาวพุธ (Mercury)", element: "ลม", upKey: "ทักษะครบ · สื่อสารเก่ง · ลงมือทำ", revKey: "พูดไม่ตรงใจ · ขาดความมั่นใจ",
+        work: ["เหมาะกับการนำเสนอ ปิดการขาย และเริ่มงานออนไลน์", "ระวังการสื่อสารคลาดเคลื่อนหรือโดนเอาเปรียบในทีม"],
+        money: ["หาเงินคล่องจากไหวพริบและทักษะเฉพาะตัว", "มีไอเดียแต่ยังไม่ได้ลงมือทำ เงินเลยยังไม่เข้า"],
+        love: ["เสน่ห์ทางคำพูดแรง ดึงดูดคนคุยเก่งเข้ามา", "ระวังคำพูดหวานแต่ไม่จริงใจ หรือความเข้าใจผิด"] },
+      { num: "II", name: "The High Priestess", thai: "ราชินีพระจันทร์", astro: "ดวงจันทร์ (Moon)", element: "น้ำ", upKey: "สัญชาตญาณ · ความลับ · นิ่งสงบ", revKey: "เก็บกด · มองข้ามสัญญาณเตือน",
+        work: ["ฟังสัญชาตญาณตัวเอง อย่ารีบเปิดเผยแผนงานให้คนอื่นรู้", "ความลับหรือข้อมูลที่ซ่อนอยู่อาจถูกเปิดเผย"],
+        money: ["นิ่งดูจังหวะก่อนลงทุน ศึกษาข้อมูลเชิงลึกให้ครบ", "ระวังรายจ่ายลับๆ หรือค่าใช้จ่ายที่มองไม่เห็น"],
+        love: ["มีความรู้สึกดีๆ ที่เก็บไว้ในใจ ไม่ได้พูดออกมา", "ความสัมพันธ์คลุมเครือ หรือมีเรื่องปิดบังกัน"] },
+      { num: "III", name: "The Empress", thai: "จักรพรรดินี", astro: "ดาวศุกร์ (Venus)", element: "ดิน", upKey: "อุดมสมบูรณ์ · เสน่ห์ · มั่งคั่ง", revKey: "ติดขัด · ดูแลตัวเองน้อยลง",
+        work: ["งานสายสร้างสรรค์ ความงาม อาหาร และบริการรุ่งเรือง", "ไอเดียตีบตัน ควรพักผ่อนเติมพลังก่อนลุยต่อ"],
+        money: ["เงินทองไหลมาเทมา มีโชคจากความเมตตาและผู้ใหญ่", "ใช้เงินปรนเปรอตัวเองมากเกินงบ"],
+        love: ["ความรักอบอุ่น ดูแลกันดี มีเกณฑ์ขยับสถานะ", "ขี้งอนหรือคาดหวังจากอีกฝ่ายมากเกินไป"] },
+      { num: "IV", name: "The Emperor", thai: "จักรพรรดิ", astro: "ราศีเมษ (Aries)", element: "ไฟ", upKey: "อำนาจ · โครงสร้าง · มั่นคง", revKey: "ดื้อรั้น · กดดัน · ควบคุมไม่ได้",
+        work: ["ได้เลื่อนตำแหน่ง คุมทีม หรือมีผู้ใหญ่สายแข็งหนุนหลัง", "ขัดแย้งกับหัวหน้าหรือระบบงานที่เข้มงวดเกินไป"],
+        money: ["การเงินมั่นคงขึ้นจากการวางระบบและวินัย", "ภาระรับผิดชอบทางการเงินสูง ต้องคุมงบเข้ม"],
+        love: ["เจอคนจริงจัง มั่นคง พร้อมดูแลระยะยาว", "ต่างฝ่ายต่างอีโก้สูง ไม่ยอมอ่อนข้อให้กัน"] },
+      { num: "V", name: "The Hierophant", thai: "พระสังฆราช", astro: "ราศีพฤษภ (Taurus)", element: "ดิน", upKey: "ผู้ใหญ่ช่วย · ความรู้ · กฎเกณฑ์", revKey: "แหวกแนว · เบื่อกรอบเดิม",
+        work: ["ได้คำแนะนำจากผู้เชี่ยวชาญหรือผ่านการสอบ/รับรอง", "อยากฉีกกฎเดิมๆ ทำงานอิสระที่ไม่ต้องตามกรอบ"],
+        money: ["รายได้มั่นคงจากงานประจำหรือสถาบันที่น่าเชื่อถือ", "อย่าเพิ่งกู้ยืมหรือทำสัญญาที่เงื่อนไขซับซ้อน"],
+        love: ["ความสัมพันธ์ถูกต้องตามประเพณี มีผู้ใหญ่รับรู้", "มุมมองชีวิตต่างกัน ต้องปรับตัวเรื่องค่านิยม"] },
+      { num: "VI", name: "The Lovers", thai: "คู่รัก", astro: "ราศีเมถุน (Gemini)", element: "ลม", upKey: "ทางเลือก · หุ้นส่วน · ลงตัว", revKey: "ลังเล · เลือกไม่ถูก · ขัดแย้ง",
+        work: ["มีหุ้นส่วนที่ดี หรือต้องตัดสินใจเลือกข้อเสนองาน 2 ทาง", "ตัดสินใจช้า อาจพลาดโอกาสสำคัญไปทั้งสองทาง"],
+        money: ["ทำธุรกิจร่วมกับคนสนิทแล้วปัง แบ่งผลประโยชน์ลงตัว", "ระวังการตัดสินใจใช้เงินด้วยอารมณ์"],
+        love: ["ความรักลงตัว ใจตรงกัน หรือได้เจอคนที่ใช่", "สับสนกับตัวเลือก หรือความสัมพันธ์ไม่เป็นไปในทิศเดียวกัน"] },
+      { num: "VII", name: "The Chariot", thai: "ราชรถ", astro: "ราศีกรกฎ (Cancer)", element: "น้ำ", upKey: "มุ่งมั่น · ชัยชนะ · เดินทาง", revKey: "หลงทาง · เร่งรีบเกินไป",
+        work: ["ลุยงานหนักแล้วเห็นผลสำเร็จชัดเจน มีเกณฑ์เดินทางติดต่องาน", "คุมทิศทางงานไม่อยู่ เหนื่อยฟรีเพราะขาดเป้าหมายชัด"],
+        money: ["พุ่งชนเป้าหมายการเงินได้สำเร็จ ปิดยอดได้ตามเป้า", "ระวังค่าใช้จ่ายเรื่องรถหรือการเดินทางกะทันหัน"],
+        love: ["ความสัมพันธ์เดินหน้าเร็ว แต่ต้องคุมอารมณ์ให้ดี", "ความรักระยะทางไกลหรือต่างคนต่างไม่มีเวลา"] },
+      { num: "VIII", name: "Strength", thai: "พลังใจ", astro: "ราศีสิงห์ (Leo)", element: "ไฟ", upKey: "อ่อนโยนชนะแข็งกร้าว · อดทน", revKey: "ท้อแท้ · หมดไฟ · ใจร้อน",
+        work: ["รับมือปัญหาหนักและคนยากๆ ได้อยู่หมัดด้วยความใจเย็น", "รู้สึกหมดไฟ ต้องการกำลังใจและการพักเบรก"],
+        money: ["คุมกิเลสการใช้เงินได้ดี ค่อยๆ สร้างฐานะมั่นคง", "ใจอ่อนให้คนยืมเงินหรือเปย์เกินกำลัง"],
+        love: ["รักที่เข้าใจและให้อภัยกัน เอาชนะใจอีกฝ่ายได้", "ขาดความมั่นใจในตัวเอง กังวลเรื่องความสัมพันธ์"] },
+      { num: "IX", name: "The Hermit", thai: "ฤาษี", astro: "ราศีกันย์ (Virgo)", element: "ดิน", upKey: "ทบทวน · ปัญญา · สันโดษ", revKey: "โดดเดี่ยว · ปิดกั้นตัวเอง",
+        work: ["เหมาะกับงานวิจัย วางแผนเบื้องหลัง หรือพัฒนาทักษะเฉพาะทาง", "ทำงานคนเดียวนานไปจนขาดมุมมองใหม่ๆ ลองปรึกษาคนอื่นดู"],
+        money: ["ประหยัด รอบคอบ วางแผนเก็บเงินระยะยาวได้ดี", "เก็บตัวจนพลาดโอกาสสร้างรายได้จากคอนเนกชัน"],
+        love: ["ขอเวลาอยู่กับตัวเองเพื่อทบทวนว่าต้องการความรักแบบไหน", "เหงาหรือปิดใจ ทั้งที่มีคนอยากเข้ามาทำความรู้จัก"] },
+      { num: "X", name: "Wheel of Fortune", thai: "วงล้อแห่งโชค", astro: "ดาวพฤหัสบดี (Jupiter)", element: "ไฟ", upKey: "จุดเปลี่ยน · จังหวะเฮง · โอกาส", revKey: "จังหวะสะดุด · เปลี่ยนแปลงไม่คาดคิด",
+        work: ["จังหวะงานกำลังพลิกจากร้ายกลายเป็นดี โอกาสใหม่เข้ามา", "ช่วงนี้แผนงานอาจเลื่อน ต้องมีแผนสำรองไว้เสมอ"],
+        money: ["ดวงเปิดรับทรัพย์ มีเกณฑ์ได้ลาภลอยหรือปิดดีลก้อนใหญ่", "รายรับผันผวน ชะลอการเสี่ยงโชคไว้ก่อน"],
+        love: ["พรหมลิขิตพาให้มาเจอกัน หรือสถานการณ์รักคลี่คลาย", "ความสัมพันธ์ขึ้นๆ ลงๆ คาดเดายาก"] },
+      { num: "XI", name: "Justice", thai: "ความยุติธรรม", astro: "ราศีตุลย์ (Libra)", element: "ลม", upKey: "สมดุล · สัญญา · ผลลัพธ์เที่ยงธรรม", revKey: "ไม่เป็นธรรม · เลี่ยงความรับผิดชอบ",
+        work: ["เซ็นสัญญาผ่านฉลุย ได้ผลตอบแทนคุ้มกับแรงที่ลงไป", "เช็กเอกสารสัญญาให้ละเอียด อาจมีจุดเสียเปรียบ"],
+        money: ["เคลียร์หนี้สินหรือแบ่งผลประโยชน์ลงตัวชัดเจน", "ระวังค่าปรับ ภาษี หรือรายจ่ายจากเอกสารล่าช้า"],
+        love: ["ความสัมพันธ์แฟร์ๆ เท่าเทียมกัน พูดคุยกันด้วยเหตุผล", "รู้สึกว่าอีกฝ่ายเอาเปรียบหรือไม่เสมอต้นเสมอปลาย"] },
+      { num: "XII", name: "The Hanged Man", thai: "คนห้อยหัว", astro: "ดาวเนปจูน (Neptune)", element: "น้ำ", upKey: "เปลี่ยนมุมมอง · รอจังหวะ", revKey: "ติดหล่ม · เสียเวลาเปล่า",
+        work: ["ต้องยอมถอย 1 ก้าวหรือเปลี่ยนวิธีคิดถึงจะเห็นทางออก", "ยึดติดกับวิธีเดิมๆ จนงานไม่เดินหน้า"],
+        money: ["เงินยังหมุนช้า แนะนำชะลอการลงทุนใหญ่ไว้ก่อน", "เสียเงินไปกับเรื่องที่ไม่คุ้มค่า"],
+        love: ["ยอมเสียสละบางอย่างเพื่อให้ความสัมพันธ์ไปต่อได้", "ติดอยู่ในความสัมพันธ์ที่ไม่มีความคืบหน้า"] },
+      { num: "XIII", name: "Death", thai: "การเปลี่ยนแปลงใหญ่", astro: "ราศีพิจิก (Scorpio)", element: "น้ำ", upKey: "จบเพื่อเริ่มใหม่ · เปลี่ยนผ่าน", revKey: "ยึดติดอดีต · กลัวการเปลี่ยน",
+        work: ["ปิดฉากงานเดิมหรือบทบาทเก่า เพื่อเริ่มต้นเส้นทางใหม่ที่ดีกว่า", "ฝืนทนกับงานที่ไม่ใช่ ทำให้โอกาสใหม่เข้ามาไม่ได้"],
+        money: ["ตัดรายจ่ายที่ไม่จำเป็นทิ้ง เพื่อรีเซ็ตระบบการเงินใหม่", "ยังแก้ปัญหารายจ่ายเดิมๆ ไม่จบเพราะไม่กล้าตัดใจ"],
+        love: ["จบความสัมพันธ์ที่toxic หรือเปลี่ยนรูปแบบความสัมพันธ์ไปเลย", "ยังมูฟออนจากเรื่องเก่าไม่ได้"] },
+      { num: "XIV", name: "Temperance", thai: "ความสมดุล", astro: "ราศีธนู (Sagittarius)", element: "ไฟ", upKey: "พอดี · ประสานงาน · เยียวยา", revKey: "สุดโต่ง · ใจร้อน · ไม่ลงตัว",
+        work: ["ประสานงานระหว่างทีมได้ดี งานเดินหน้าราบรื่นสมดุล", "ทำงานหนักเกินไปจนเสียสมดุลชีวิต"],
+        money: ["รายรับรายจ่ายสมดุล บริหารเงินเก่ง", "ใช้เงินสุดโต่ง เดี๋ยวประหยัดเดี๋ยวเปย์หนัก"],
+        love: ["ค่อยๆ พัฒนาความสัมพันธ์อย่างใจเย็นและเข้าใจกัน", "อารมณ์ไม่นิ่ง ทำให้งอนกันบ่อย"] },
+      { num: "XV", name: "The Devil", thai: "พันธนาการ", astro: "ราศีมังกร (Capricorn)", element: "ดิน", upKey: "ทะเยอทะยาน · เงินก้อน · แรงดึงดูด", revKey: "หลุดพ้น · ตาสว่าง",
+        work: ["มีแรงผลักดันสูงเรื่องเงินและตำแหน่ง แต่อย่าทำงานจนเสียสุขภาพ", "กำลังจะหลุดพ้นจากงานหรือเจ้านายที่เอาเปรียบ"],
+        money: ["หาเงินเก่งมาก แต่ระวังความโลภหรือหนี้บัตรเครดิต", "เริ่มคุมสติและปลดหนี้สินได้สำเร็จ"],
+        love: ["แรงดึงดูดทางกายสูง ตัดกันไม่ขาด", "หลุดออกจากความสัมพันธ์ที่เป็นพิษได้สักที"] },
+      { num: "XVI", name: "The Tower", thai: "หอคอยถล่ม", astro: "ดาวอังคาร (Mars)", element: "ไฟ", upKey: "พลิกผันฉับพลัน · ความจริงเปิดเผย", revKey: "รอดพ้นวิกฤต · เลื่อนการเปลี่ยนแปลง",
+        work: ["เกิดเหตุเปลี่ยนแผนกะทันหัน แต่นำไปสู่โครงสร้างที่มั่นคงกว่า", "รับรู้สัญญาณเตือนล่วงหน้าและแก้ไขได้ทัน"],
+        money: ["ระวังรายจ่ายฉุกเฉิน ควรกันเงินสำรองไว้", "เกือบเสียเงินก้อนใหญ่แต่รอดมาได้หวุดหวิด"],
+        love: ["ความจริงบางอย่างถูกเปิดเผย ทำให้ต้องคุยกันตรงๆ", "หลีกเลี่ยงการทะเลาะรุนแรงได้ทันเวลา"] },
+      { num: "XVII", name: "The Star", thai: "ดวงดาว", astro: "ราศีกุมภ์ (Aquarius)", element: "ลม", upKey: "ความหวัง · แรงบันดาลใจ · เยียวยา", revKey: "หมดหวัง · ขาดแรงบันดาลใจ",
+        work: ["งานออนไลน์ แบรนด์ตัวเอง และไอเดียสร้างสรรค์โดดเด่นมาก", "อย่าเพิ่งท้อ แค่พักชาร์จพลังแล้วไอเดียจะกลับมา"],
+        money: ["มีความหวังใหม่ทางการเงิน รายได้ค่อยๆ เติบโตมั่นคง", "เป้าหมายการเงินดูไกลไป ลองซอยเป็นเป้าหมายย่อย"],
+        love: ["รักที่สบายใจ เป็นทั้งเพื่อนและคนรักที่คอยซัพพอร์ต", "คาดหวังสูงเกินจริงจนผิดหวังเล็กๆ"] },
+      { num: "XVIII", name: "The Moon", thai: "พระจันทร์", astro: "ราศีมีน (Pisces)", element: "น้ำ", upKey: "จินตนาการ · ความไม่แน่นอน", revKey: "ความจริงกระจ่าง · หายสับสน",
+        work: ["ข้อมูลยังไม่ชัดเจน อย่าเพิ่งตัดสินใจใหญ่จากข่าวลือ", "ความสับสนคลี่คลาย มองเห็นทางออกชัดขึ้น"],
+        money: ["ระวังเอกสารการเงินตกหล่น หรือโดนชวนลงทุนที่ไม่โปร่งใส", "จับจุดรั่วไหลทางการเงินได้แล้ว"],
+        love: ["แอบกังวล คิดมากไปเอง หรือความสัมพันธ์ยังคลุมเครือ", "ความเข้าใจผิดกำลังจะถูกเคลียร์ให้กระจ่าง"] },
+      { num: "XIX", name: "The Sun", thai: "พระอาทิตย์", astro: "ดวงอาทิตย์ (Sun)", element: "ไฟ", upKey: "สำเร็จชัดเจน · พลังบวก · รุ่งเรือง", revKey: "สำเร็จช้ากว่าคาด · อีโก้",
+        work: ["ประสบความสำเร็จโดดเด่น มีชื่อเสียงและคำชม", "งานสำเร็จแต่ยังไม่สุดเท่าที่หวัง อย่าใจร้อน"],
+        money: ["การเงินสว่างไสว เงินเข้าคล่องมือ มีโชคจากความขยัน", "มีรายได้เข้ามาแต่ระวังใช้จ่ายโชว์ความสำเร็จ"],
+        love: ["ความรักสดใส เปิดเผย มีความสุขร่วมกัน", "ลดความเอาแต่ใจลงนิด ความรักจะยิ่งดี"] },
+      { num: "XX", name: "Judgement", thai: "การพิพากษา", astro: "ดาวพลูโต (Pluto)", element: "ไฟ", upKey: "ตื่นรู้ · โอกาสครั้งที่สอง · ประกาศผล", revKey: "สงสัยตัวเอง · พลาดสัญญาณเรียก",
+        work: ["ได้รับข่าวดีหรือผลการประเมินที่รอคอย ได้โอกาสแก้มือ", "กลัวความผิดพลาดจนไม่กล้าคว้าโอกาส"],
+        money: ["ได้รับผลตอบแทนจากการลงทุนหรือความพยายามในอดีต", "ทบทวนบทเรียนการเงินเก่าๆ เพื่อไม่ให้ซ้ำรอย"],
+        love: ["คนเก่ากลับมา หรือได้เคลียร์ใจเริ่มต้นใหม่ในเวอร์ชันที่ดีกว่า", "ยังโทษตัวเองหรืออีกฝ่ายเรื่องอดีต"] },
+      { num: "XXI", name: "The World", thai: "โลก", astro: "ดาวเสาร์ (Saturn)", element: "ดิน", upKey: "สมบูรณ์แบบ · ปิดจ๊อบ · ก้าวสู่สากล", revKey: "ยังไม่จบดี · ขาดอีกนิดเดียว",
+        work: ["ปิดโปรเจกต์ใหญ่สำเร็จ หรือมีโอกาสร่วมงานกับต่างประเทศ", "เหลือขั้นตอนสุดท้ายอีกนิดเดียว อย่าเพิ่งถอดใจ"],
+        money: ["บรรลุเป้าหมายการเงินก้อนสำคัญ มีความมั่งคั่งครบวงจร", "ต้องเก็บรายละเอียดอีกนิดก่อนรับเงินก้อน"],
+        love: ["ความสัมพันธ์สมบูรณ์ลงตัว พร้อมก้าวสู่บทใหม่ของชีวิต", "ยังรู้สึกเหมือนขาดอะไรบางอย่าง ต้องคุยกันให้จบ"] }
+    ];
+
+    let currentDraw = [];
+    let flipped = [false, false, false];
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function updateCreditBadge() {
+      const badge = document.getElementById("creditStatusText");
+      if (!freeUsed) {
+        badge.textContent = "สิทธิ์ฟรีครั้งแรก (1/1)";
+      } else if (paidCredits > 0) {
+        badge.textContent = `คงเหลือ ${paidCredits} รอบ`;
+      } else {
+        badge.textContent = "0 รอบ (ต้องสแกน QR)";
+      }
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? "tab-btn px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors cursor-pointer"
+          : "tab-btn px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] transition-colors cursor-pointer";
+      });
+    }
+
+    function toggleCreatorMode() {
+      creatorMode = !creatorMode;
+      document.getElementById("creatorPanel").classList.toggle("hidden", !creatorMode);
+      document.getElementById("modeToggleLabel").textContent = creatorMode ? "ปิดมุมมองเจ้าของเว็บ" : "มุมมองเจ้าของเว็บ";
+    }
+
+    function resetFreeTrial() {
+      freeUsed = false;
+      paidCredits = 0;
+      localStorage.removeItem("chata_free_used");
+      localStorage.setItem("chata_paid_credits", "0");
+      updateCreditBadge();
+      drawTarot(true);
+      showToast("รีเซ็ตสิทธิ์ดูฟรีครั้งแรกแล้วค่ะ");
+    }
+
+    function updatePriceSetting(val) {
+      pricePerRead = Math.max(9, Math.min(299, parseInt(val || "29", 10)));
+      document.getElementById("nextRoundPriceLabel").textContent = pricePerRead;
+      document.getElementById("pack1Price").textContent = `฿${pricePerRead}`;
+      document.getElementById("pack3Price").textContent = `฿${Math.round(pricePerRead * 2)}`;
+      document.getElementById("pack10Price").textContent = `฿${Math.round(pricePerRead * 4.5)}`;
+      selectPack(1, pricePerRead);
+    }
+
+    function updatePromptPay(val) {
+      promptpayTarget = (val || "0891234567").replace(/\D/g, "") || "0891234567";
+      document.getElementById("modalPromptpay").textContent = promptpayTarget;
+      renderPromptPayQR();
+    }
+
+    function selectAudience(seg) {
+      currentAudience = seg;
+      const isWorking = seg === "working";
+      document.getElementById("aud-working").className = isWorking
+        ? "p-3 rounded-xl border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-left transition-colors cursor-pointer"
+        : "p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-left hover:border-[var(--primary)] transition-colors cursor-pointer";
+      document.getElementById("aud-student").className = !isWorking
+        ? "p-3 rounded-xl border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-left transition-colors cursor-pointer"
+        : "p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-left hover:border-[var(--primary)] transition-colors cursor-pointer";
+
+      const topicSelect = document.getElementById("tarotTopic");
+      topicSelect.innerHTML = isWorking
+        ? `<option value="work">การงาน &amp; เลื่อนตำแหน่ง</option><option value="money">การเงิน &amp; ลงทุน</option><option value="love">ความรักวัยทำงาน</option>`
+        : `<option value="work">การเรียน · สอบ &amp; ฝึกงาน</option><option value="money">เงินเก็บ &amp; รายได้เสริม</option><option value="love">ความรัก &amp; คนแอบชอบ</option>`;
+
+      updateTarotReading();
+    }
+
+    function handleDrawClick() {
+      // If user hasn't used free trial OR has paid credits, allow draw
+      if (!freeUsed) {
+        // If they already flipped cards in free round, mark freeUsed = true when requesting a NEW round
+        if (flipped.some(Boolean)) {
+          freeUsed = true;
+          localStorage.setItem("chata_free_used", "true");
+          updateCreditBadge();
+          if (paidCredits <= 0) {
+            openPaywallModal();
+            showToast("ใช้สิทธิ์ฟรีครั้งแรกครบแล้ว สแกน QR เพื่อเปิดไพ่รอบถัดไปค่ะ");
+            return;
+          }
+        } else {
+          drawTarot(true);
+          return;
+        }
+      }
+
+      if (paidCredits > 0) {
+        paidCredits -= 1;
+        localStorage.setItem("chata_paid_credits", String(paidCredits));
+        updateCreditBadge();
+        drawTarot(false);
+        showToast("เริ่มรอบใหม่แล้ว (หัก 1 รอบ)");
+      } else {
+        openPaywallModal();
+        showToast("กรุณาสแกน QR เพื่อเปิดไพ่รอบถัดไปค่ะ");
+      }
+    }
+
+    function drawTarot(isFree) {
+      const shuffled = [...majorArcana].sort(() => Math.random() - 0.5);
+      currentDraw = shuffled.slice(0, 3).map(card => ({
+        ...card,
+        reversed: Math.random() < 0.3
+      }));
+      flipped = [false, false, false];
+      renderTarotCards();
+      document.getElementById("tarotStatusBadge").textContent = isFree
+        ? "สิทธิ์ดูฟรีครั้งแรก (เปิดได้ครบ 3 ใบ)"
+        : `เปิดไพ่รอบพิเศษ (คงเหลือ ${paidCredits} รอบ)`;
+      document.getElementById("elementalBalance").classList.add("hidden");
+      document.getElementById("nextRoundBar").classList.add("hidden");
+      document.getElementById("tarotReadingText").textContent =
+        "ตั้งสมาธิกับคำถามของคุณ แล้วแตะเปิดไพ่ทั้ง 3 ใบได้เลยค่ะ ระบบจะวิเคราะห์ตำแหน่งไพ่ (ตั้งตรง / กลับหัว) ดาวเจ้าเรือน และสมดุลธาตุทั้ง 4 ให้โดยอัตโนมัติ";
+    }
+
+    function renderTarotCards() {
+      const labels = ["ใบที่ 1 · อดีต (Past)", "ใบที่ 2 · ปัจจุบัน (Present)", "ใบที่ 3 · อนาคต (Future)"];
+      const grid = document.getElementById("tarotGrid");
+      grid.innerHTML = currentDraw.map((card, i) => {
+        const isFlipped = flipped[i];
+        return `
+          <div onclick="flipCard(${i})" class="tarot-card ${isFlipped ? "flipped" : ""} h-56 cursor-pointer select-none">
+            <div class="tarot-inner relative w-full h-full">
+              <div class="tarot-face absolute inset-0 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 flex flex-col items-center justify-center text-center gap-2 hover:border-[var(--primary)] transition-colors">
+                <svg class="w-8 h-8 text-[var(--warning)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2"/>
+                </svg>
+                <div class="text-xs font-semibold">${labels[i]}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">แตะเพื่อเปิดไพ่</div>
+              </div>
+              <div class="tarot-face tarot-back absolute inset-0 rounded-xl border border-[var(--primary)] bg-[var(--background)] p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1 text-[11px] text-[var(--muted-foreground)]">
+                  <span>${card.num} · ${card.element}</span>
+                  <span class="${card.reversed ? "text-[var(--warning)]" : "text-[var(--success)]"} font-medium">
+                    ${card.reversed ? "กลับหัว (Reversed)" : "ตั้งตรง (Upright)"}
+                  </span>
+                </div>
+                <div class="${card.reversed ? "rotate-180" : ""} transition-transform text-center py-1">
+                  <div class="text-sm font-semibold">${card.name}</div>
+                  <div class="text-xs text-[var(--muted-foreground)]">${card.thai}</div>
+                </div>
+                <div class="space-y-0.5 text-[11px]">
+                  <div class="text-[var(--primary)] font-medium">${card.astro}</div>
+                  <div class="text-[var(--muted-foreground)] truncate">${card.reversed ? card.revKey : card.upKey}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function flipCard(idx) {
+      if (flipped[idx]) return;
+      flipped[idx] = true;
+      renderTarotCards();
+      updateTarotReading();
+
+      // When all 3 cards of the free first reading are revealed, mark freeUsed and show next-round QR prompt
+      if (flipped.every(Boolean) && !freeUsed) {
+        freeUsed = true;
+        localStorage.setItem("chata_free_used", "true");
+        updateCreditBadge();
+        document.getElementById("nextRoundBar").classList.remove("hidden");
+      } else if (flipped.every(Boolean) && paidCredits <= 0) {
+        document.getElementById("nextRoundBar").classList.remove("hidden");
+      }
+    }
+
+    function updateTarotReading() {
+      const topic = document.getElementById("tarotTopic").value;
+      const parts = [];
+      const labels = ["อดีต", "ปัจจุบัน", "อนาคต"];
+      flipped.forEach((isOpen, idx) => {
+        if (!isOpen) return;
+        const c = currentDraw[idx];
+        const dir = c.reversed ? "กลับหัว" : "ตั้งตรง";
+        const meaning = c[topic][c.reversed ? 1 : 0];
+        parts.push(`• <strong>${labels[idx]} (${c.name} · ${dir} · ${c.astro})</strong>: ${meaning}`);
+      });
+
+      if (parts.length > 0) {
+        const audNote = currentAudience === "working"
+          ? "คำแนะนำวัยทำงาน: ใช้จังหวะของดาวเจ้าเรือนในใบที่ 3 เพื่อเจรจาหรือวางแผนงานให้เด็ดขาด"
+          : "คำแนะนำนักศึกษา: โฟกัสการจัดตารางเวลาและการสื่อสารกับเพื่อน/อาจารย์ตามพลังงานของไพ่";
+        document.getElementById("tarotReadingText").innerHTML = parts.join("<br/>") + `<br/><span class="text-[var(--foreground)] font-medium block mt-1.5">${audNote}</span>`;
+      }
+
+      if (flipped.every(Boolean)) {
+        const counts = { "ไฟ": 0, "น้ำ": 0, "ลม": 0, "ดิน": 0 };
+        currentDraw.forEach(c => counts[c.element]++);
+        const dominant = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+        const elemAdvice = {
+          "ไฟ": "พลังงานธาตุไฟเด่น — เป็นช่วงเวลาแห่งการลงมือทำ กล้าตัดสินใจ และผลักดันเป้าหมายให้เกิดผลเร็ว",
+          "น้ำ": "พลังงานธาตุน้ำเด่น — เน้นความรู้สึก สัญชาตญาณ และการประสานใจ อย่าใช้อารมณ์ตัดสินปัญหา",
+          "ลม": "พลังงานธาตุลมเด่น — เด่นด้านความคิด การสื่อสาร การเจรจา และข้อมูลข่าวสาร",
+          "ดิน": "พลังงานธาตุดินเด่น — เน้นความมั่นคง ผลลัพธ์ที่จับต้องได้ การเงิน และความสม่ำเสมอ"
+        };
+        const elBox = document.getElementById("elementalBalance");
+        elBox.innerHTML = `<strong>สมดุลธาตุสากล:</strong> ไฟ ${counts["ไฟ"]} · น้ำ ${counts["น้ำ"]} · ลม ${counts["ลม"]} · ดิน ${counts["ดิน"]} — ${elemAdvice[dominant]}`;
+        elBox.classList.remove("hidden");
+      }
+    }
+
+    function renderAstroDB() {
+      const filter = document.getElementById("elementFilter").value;
+      const rows = majorArcana.filter(c => filter === "all" || c.element === filter);
+      document.getElementById("astroTableBody").innerHTML = rows.map(c => `
+        <tr>
+          <td class="py-2 pr-3 font-mono text-[var(--muted-foreground)]">${c.num}</td>
+          <td class="py-2 pr-3 font-medium">${c.name} <span class="text-[var(--muted-foreground)]">(${c.thai})</span></td>
+          <td class="py-2 pr-3 text-[var(--primary)]">${c.astro}</td>
+          <td class="py-2 pr-3">${c.element}</td>
+          <td class="py-2 text-[var(--muted-foreground)]">${c.upKey}</td>
+        </tr>
+      `).join("");
+    }
+
+    const shopItems = [
+      { title: "วอลเปเปอร์เสริมดวงการเงิน 2026", type: "Digital Product · ส่งไฟล์ทันที", price: "฿99", priceNum: 99, desc: "ออกแบบตามพลังงานธาตุและไพ่ประจำตัว ดาวน์โหลดได้ทันทีหลังชำระเงิน", actionText: "สั่งซื้อวอลเปเปอร์" },
+      { title: "จองคิวดูดวงส่วนตัว 30 นาที (1:1)", type: "Private Session · โทร/แชท", price: "฿299", priceNum: 299, desc: "เปิดไพ่ทาโรต์สากลเจาะลึกทุกคำถาม การงาน การเงิน ความรัก", actionText: "จองคิวดูดวง" },
+      { title: "กำไลหินมงคลเสริมทรัพย์ (Affiliate)", type: "Shopee / TikTok Shop Link", price: "฿189", priceNum: 189, desc: "ปักตะกร้ารับค่าคอมมิชชัน 10-15% เมื่อผู้ใช้คลิกไปสั่งซื้อสินค้าสายมู", actionText: "ไปที่ตะกร้าสินค้า", isAffiliate: true }
+    ];
+
+    function renderShop() {
+      document.getElementById("shopGrid").innerHTML = shopItems.map((item, idx) => `
+        <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] flex flex-col justify-between gap-3">
+          <div class="space-y-1.5">
+            <div class="text-xs text-[var(--muted-foreground)]">${item.type}</div>
+            <div class="text-sm font-semibold">${item.title}</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${item.desc}</p>
+          </div>
+          <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold tabular-nums">${item.price}</span>
+            <button onclick="buyShopItem(${idx})" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 cursor-pointer">
+              ${item.actionText}
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function buyShopItem(idx) {
+      const item = shopItems[idx];
+      if (item.isAffiliate) {
+        revenueAff += 25;
+        document.getElementById("revAffiliate").textContent = "฿" + revenueAff.toLocaleString();
+        showToast("บันทึกคลิก Affiliate แล้ว (+฿25 ค่าคอมฯ)");
+      } else {
+        revenueDigital += item.priceNum;
+        document.getElementById("revDigital").textContent = "฿" + revenueDigital.toLocaleString();
+        showToast("สร้างคำสั่งซื้อ " + item.title + " สำเร็จ!");
+      }
+    }
+
+    // --- EMVCo PromptPay Payload Builder + CRC16-CCITT ---
+    function crc16(str) {
+      let crc = 0xFFFF;
+      for (let i = 0; i < str.length; i++) {
+        crc ^= str.charCodeAt(i) << 8;
+        for (let j = 0; j < 8; j++) {
+          crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+          crc &= 0xFFFF;
+        }
+      }
+      return crc.toString(16).toUpperCase().padStart(4, "0");
+    }
+
+    function tlv(tag, val) {
+      return tag + String(val.length).padStart(2, "0") + val;
+    }
+
+    function buildPromptPayPayload(target, amount) {
+      let acc = target.replace(/\D/g, "");
+      if (acc.length === 10 && acc.startsWith("0")) {
+        acc = "0066" + acc.slice(1);
+      }
+      const merchantInfo = tlv("00", "A000000677010111") + tlv("01", acc);
+      const amtStr = Number(amount).toFixed(2);
+      const body =
+        tlv("00", "01") +
+        tlv("01", "12") +
+        tlv("29", merchantInfo) +
+        tlv("53", "764") +
+        tlv("54", amtStr) +
+        tlv("58", "TH") +
+        "6304";
+      return body + crc16(body);
+    }
+
+    function renderPromptPayQR() {
+      const payload = buildPromptPayPayload(promptpayTarget, selectedPrice);
+      document.getElementById("emvPayloadPreview").textContent = payload;
+      const canvas = document.getElementById("qrCanvas");
+      const ctx = canvas.getContext("2d");
+      const size = 25;
+      const cell = Math.floor(canvas.width / size);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#000000";
+
+      // Draw finder patterns (3 corners) + deterministic data matrix from payload hash
+      function drawFinder(ox, oy) {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const on = r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+            if (on) ctx.fillRect((ox + c) * cell, (oy + r) * cell, cell, cell);
+          }
+        }
+      }
+      drawFinder(0, 0);
+      drawFinder(size - 7, 0);
+      drawFinder(0, size - 7);
+
+      let seed = 0;
+      for (let i = 0; i < payload.length; i++) seed = (seed * 31 + payload.charCodeAt(i)) >>> 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inFinder = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+          if (inFinder) continue;
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          if ((seed >>> 24) & 1) ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+    }
+
+    function openPaywallModal() {
+      const modal = document.getElementById("paywallModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      renderPromptPayQR();
+    }
+
+    function closePaywallModal() {
+      const modal = document.getElementById("paywallModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function selectPack(rounds, price) {
+      selectedRounds = rounds;
+      selectedPrice = price;
+      document.getElementById("selectedPackText").textContent = `${rounds} รอบ (฿${price})`;
+      [1, 3, 10].forEach(r => {
+        const b = document.getElementById("pack-btn-" + r);
+        b.className = r === rounds
+          ? "pack-btn p-2.5 rounded-lg border border-[var(--primary)] bg-[var(--background)] text-center cursor-pointer"
+          : "pack-btn p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-center hover:border-[var(--primary)] cursor-pointer";
+      });
+      renderPromptPayQR();
+    }
+
+    function confirmPayment() {
+      paidCredits += selectedRounds;
+      freeUsed = true;
+      localStorage.setItem("chata_free_used", "true");
+      localStorage.setItem("chata_paid_credits", String(paidCredits));
+      revenueCoins += selectedPrice;
+      document.getElementById("revCoins").textContent = "฿" + revenueCoins.toLocaleString();
+      updateCreditBadge();
+      closePaywallModal();
+      // Auto-start the paid draw immediately
+      paidCredits -= 1;
+      localStorage.setItem("chata_paid_credits", String(paidCredits));
+      updateCreditBadge();
+      drawTarot(false);
+      showToast(`ชำระเงิน ฿${selectedPrice} สำเร็จ! เปิดไพ่รอบใหม่ได้เลยค่ะ`);
+    }
+
+    // Init
+    switchTab("tarot");
+    updateCreditBadge();
+    drawTarot(!freeUsed);
+    renderAstroDB();
+    renderShop();
+  </script>
+</body>
+</html>
